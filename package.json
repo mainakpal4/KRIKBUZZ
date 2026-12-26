@@ -11,11 +11,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@types/ws": "^8.18.2",
     "bcryptjs": "^3.0.2",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.12.1",
+    "ws": "^8.23.4",
     "zod": "^3.24.2"
   },
   "devDependencies": {
