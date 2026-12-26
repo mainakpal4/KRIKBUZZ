@@ -5,14 +5,20 @@ import type { Env } from './config/env.js';
 import { requireAdmin, requireAuth } from './middleware/auth.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createHealthRouter } from './routes/health.js';
+import { createMatchesRouter } from './routes/matches.js';
+import { MatchSimulator } from './sim/simulator.js';
 
 /** Builds the Express application with API routes and static frontend serving. */
-export function createApp(env: Env): Express {
+export function createApp(
+  env: Env,
+  simulator: MatchSimulator = new MatchSimulator(),
+): Express {
   const app = express();
   app.use(express.json());
 
   app.use('/api', createHealthRouter());
   app.use('/api/auth', createAuthRouter(env.JWT_SECRET));
+  app.use('/api/matches', createMatchesRouter(simulator, env.JWT_SECRET));
 
   // Admin-only role check endpoint used to verify role enforcement in P1.
   app.get('/api/admin/ping', requireAuth(env.JWT_SECRET), requireAdmin, (_req, res) => {
