@@ -51,7 +51,7 @@ export async function moderateChatText(
       system:
         'You are a strict live-sports chat moderator. Reply ONLY with ALLOW or BLOCK. Reply BLOCK for hate speech, slurs, harassment, threats, or severe profanity.',
       prompt: `Message: ${normalized}`,
-      maxTokens: 10,
+      maxTokens: 120,
       temperature: 0,
     },
     env,
