@@ -4,6 +4,8 @@ web/dist/
 .env
 .env.*
 !.env.example
+AGENTS.md
+Q&A/
 *.log
 .DS_Store
 coverage/
