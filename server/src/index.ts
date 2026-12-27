@@ -2,6 +2,7 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { connectDb } from './db.js';
+import { seedAdmin } from './seed.js';
 import { CommentaryService } from './ai/commentary.js';
 import { generateInningsSummary } from './ai/summary.js';
 import { getLeaderboard, scoreOverPredictions } from './services/predictions.js';
@@ -11,6 +12,11 @@ import { WsHub } from './ws/hub.js';
 async function main(): Promise<void> {
   const env = loadEnv();
   await connectDb(env.MONGODB_URI);
+  await seedAdmin({
+    email: env.ADMIN_EMAIL,
+    password: env.ADMIN_PASSWORD,
+    name: env.ADMIN_NAME,
+  });
 
   const simulator = new MatchSimulator();
   await simulator.init();
