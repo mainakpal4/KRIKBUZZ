@@ -1,3 +1,4 @@
+import { pathToFileURL } from 'node:url';
 import bcrypt from 'bcryptjs';
 import { loadEnv } from './config/env.js';
 import { connectDb, disconnectDb } from './db.js';
@@ -45,7 +46,7 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/')}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((err) => {
     console.error('Seed failed:', err);
     process.exit(1);

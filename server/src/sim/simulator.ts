@@ -124,6 +124,16 @@ export class MatchSimulator {
     return this.config.matchId;
   }
 
+  /** Returns the match teams/overs configuration. */
+  getConfig(): MatchTeamsConfig {
+    return this.config;
+  }
+
+  /** Returns a shallow copy of the current cycle's balls in sequence order. */
+  getCycleBalls(): BallData[] {
+    return [...this.cycleBalls];
+  }
+
   /** Registers a callback invoked immediately after each ball is saved. */
   onBall(listener: BallListener): () => void {
     this.listeners.add(listener);

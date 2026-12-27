@@ -2,6 +2,7 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { connectDb } from './db.js';
+import { getLeaderboard, scoreOverPredictions } from './services/predictions.js';
 import { MatchSimulator } from './sim/simulator.js';
 import { WsHub } from './ws/hub.js';
 
@@ -16,11 +17,35 @@ async function main(): Promise<void> {
   const server = http.createServer(app);
   const wsHub = new WsHub(server, { allowedMatchIds: [simulator.matchId] });
 
-  // Order per ball: save (inside simulator), then broadcast (serialized once).
+  // Re-create app with wsHub attached so chat broadcasts go through the hub.
+  const appWithHub = createApp(env, simulator, { wsHub });
+  server.removeAllListeners('request');
+  server.on('request', appWithHub);
+
+  // Order per ball: save (inside simulator), then broadcast (serialized once), then async post-ball work.
   simulator.onBall((ball) => {
     wsHub.broadcastBall(ball.matchId, ball);
+
+    const card = simulator.getScorecard();
+    const innComplete = Boolean(card.innings[ball.innings]?.isComplete);
+    const overComplete = ball.isLegal && ball.ballInOver === 6;
+    if (overComplete || innComplete) {
+      const overBalls = simulator
+        .getCycleBalls()
+        .filter((b) => b.innings === ball.innings && b.over === ball.over);
+      void scoreOverPredictions(ball.matchId, ball.cycle, ball.innings, ball.over, overBalls)
+        .then(async (scored) => {
+          if (scored > 0) {
+            const leaderboard = await getLeaderboard(ball.matchId);
+            wsHub.broadcastEvent(ball.matchId, 'leaderboard', { leaderboard });
+          }
+        })
+        .catch((err) => console.error('Prediction scoring failed:', err));
+    }
   });
   simulator.start();
+
+  void app;
 
   server.listen(env.PORT, () => {
     console.log(`Krikbuzz server listening on port ${env.PORT}`);
