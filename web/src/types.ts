@@ -96,3 +96,12 @@ export interface ChatMessage {
   text: string;
   createdAt: string;
 }
+
+export interface InningsSummary {
+  cycle: number;
+  innings: 1 | 2;
+  battingTeam: string;
+  score: string;
+  overs: string;
+  highlights: string[];
+}

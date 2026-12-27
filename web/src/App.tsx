@@ -17,6 +17,7 @@ import type {
   AuthUser,
   BallData,
   ChatMessage,
+  InningsSummary,
   LeaderboardEntry,
   Scorecard,
 } from './types.js';
@@ -24,6 +25,7 @@ import type {
 const MATCH_ID = 'demo';
 const STORAGE_TOKEN_KEY = 'krikbuzz_token';
 const STORAGE_USER_KEY = 'krikbuzz_user';
+const STORAGE_SCORECARD_KEY = 'krikbuzz_scorecard';
 
 type MobileTab = 'feed' | 'predict' | 'chat' | 'ask';
 type WsStatus = 'connecting' | 'live' | 'reconnecting';
@@ -45,10 +47,18 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(initialAuth.user);
   const [showAuth, setShowAuth] = useState(false);
 
-  const [scorecard, setScorecard] = useState<Scorecard | null>(null);
+  const [scorecard, setScorecard] = useState<Scorecard | null>(() => {
+    try {
+      const cached = localStorage.getItem(STORAGE_SCORECARD_KEY);
+      return cached ? (JSON.parse(cached) as Scorecard) : null;
+    } catch {
+      return null;
+    }
+  });
   const [balls, setBalls] = useState<BallData[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [inningsSummary, setInningsSummary] = useState<InningsSummary | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -79,6 +89,11 @@ export default function App() {
 
       setBalls(ballsRes.balls);
       setScorecard(cardRes);
+      try {
+        localStorage.setItem(STORAGE_SCORECARD_KEY, JSON.stringify(cardRes));
+      } catch {
+        // Ignore storage quota errors
+      }
       setLeaderboard(lbRes.leaderboard);
       setChatMessages(chatRes.messages);
     } catch (err) {
@@ -118,7 +133,8 @@ export default function App() {
             | { type: 'ball'; seq: number; ball: BallData }
             | { type: 'commentary'; ballSeq: number; commentary: string }
             | { type: 'chat'; message: ChatMessage }
-            | { type: 'leaderboard'; leaderboard: LeaderboardEntry[] };
+            | { type: 'leaderboard'; leaderboard: LeaderboardEntry[] }
+            | { type: 'summary'; summary: InningsSummary };
 
           if (msg.type === 'ball') {
             if (seenSeqsRef.current.has(msg.seq)) return;
@@ -128,7 +144,14 @@ export default function App() {
             setBalls((prev) => [...prev.slice(-140), msg.ball]);
             void fetchScorecard(MATCH_ID)
               .then((card) => {
-                if (!disposed) setScorecard(card);
+                if (!disposed) {
+                  setScorecard(card);
+                  try {
+                    localStorage.setItem(STORAGE_SCORECARD_KEY, JSON.stringify(card));
+                  } catch {
+                    // Ignore storage quota errors
+                  }
+                }
               })
               .catch(() => undefined);
           } else if (msg.type === 'commentary') {
@@ -144,6 +167,8 @@ export default function App() {
             });
           } else if (msg.type === 'leaderboard') {
             setLeaderboard(msg.leaderboard);
+          } else if (msg.type === 'summary') {
+            setInningsSummary(msg.summary);
           }
         } catch {
           // Ignore malformed frame
@@ -280,6 +305,32 @@ export default function App() {
           error={loadError}
           onRetry={() => void loadInitialData()}
         />
+
+        {inningsSummary && (
+          <section
+            aria-label="Innings summary"
+            className="rounded-2xl border border-emerald-700/60 bg-emerald-950/30 p-4"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-emerald-300">
+                Innings {inningsSummary.innings} Summary · {inningsSummary.battingTeam}{' '}
+                {inningsSummary.score} ({inningsSummary.overs} ov)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setInningsSummary(null)}
+                className="text-xs text-slate-400 hover:text-slate-200"
+              >
+                Dismiss
+              </button>
+            </div>
+            <ul className="list-disc space-y-1 pl-5 text-xs text-slate-100">
+              {inningsSummary.highlights.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Mobile navigation tabs */}
         <nav aria-label="Match sections" className="grid grid-cols-4 gap-1.5 md:hidden">

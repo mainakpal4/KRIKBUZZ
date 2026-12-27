@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { connectDb } from './db.js';
 import { CommentaryService } from './ai/commentary.js';
+import { generateInningsSummary } from './ai/summary.js';
 import { getLeaderboard, scoreOverPredictions } from './services/predictions.js';
 import { MatchSimulator } from './sim/simulator.js';
 import { WsHub } from './ws/hub.js';
@@ -31,6 +32,8 @@ async function main(): Promise<void> {
     },
   });
 
+  const summarizedInnings = new Set<string>();
+
   // Order per ball: save (inside simulator), then broadcast (serialized once), then async AI/scoring work.
   simulator.onBall((ball) => {
     wsHub.broadcastBall(ball.matchId, ball);
@@ -40,7 +43,8 @@ async function main(): Promise<void> {
     });
 
     const card = simulator.getScorecard();
-    const innComplete = Boolean(card.innings[ball.innings]?.isComplete);
+    const completedInn = card.innings[ball.innings];
+    const innComplete = Boolean(completedInn?.isComplete);
     const overComplete = ball.isLegal && ball.ballInOver === 6;
     if (overComplete || innComplete) {
       const overBalls = simulator
@@ -54,6 +58,18 @@ async function main(): Promise<void> {
           }
         })
         .catch((err) => console.error('Prediction scoring failed:', err));
+    }
+
+    const summaryKey = `${ball.cycle}:${ball.innings}`;
+    if (innComplete && completedInn && !summarizedInnings.has(summaryKey)) {
+      summarizedInnings.add(summaryKey);
+      if (wsHub.getViewerCount(ball.matchId) > 0) {
+        void generateInningsSummary(completedInn, ball.cycle, env)
+          .then((summary) => {
+            wsHub.broadcastEvent(ball.matchId, 'summary', { summary });
+          })
+          .catch((err) => console.error('Innings summary failed:', err));
+      }
     }
   });
   simulator.start();
