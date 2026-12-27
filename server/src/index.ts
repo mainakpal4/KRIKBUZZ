@@ -2,6 +2,7 @@ import http from 'node:http';
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
 import { connectDb } from './db.js';
+import { CommentaryService } from './ai/commentary.js';
 import { getLeaderboard, scoreOverPredictions } from './services/predictions.js';
 import { MatchSimulator } from './sim/simulator.js';
 import { WsHub } from './ws/hub.js';
@@ -22,9 +23,21 @@ async function main(): Promise<void> {
   server.removeAllListeners('request');
   server.on('request', appWithHub);
 
-  // Order per ball: save (inside simulator), then broadcast (serialized once), then async post-ball work.
+  const commentaryService = new CommentaryService({
+    env,
+    getViewerCount: (matchId) => wsHub.getViewerCount(matchId),
+    onCommentary: (matchId, ballSeq, commentary) => {
+      wsHub.broadcastEvent(matchId, 'commentary', { ballSeq, commentary });
+    },
+  });
+
+  // Order per ball: save (inside simulator), then broadcast (serialized once), then async AI/scoring work.
   simulator.onBall((ball) => {
     wsHub.broadcastBall(ball.matchId, ball);
+
+    void commentaryService.enqueueBall(ball).catch((err) => {
+      console.error('Commentary enrichment failed:', err);
+    });
 
     const card = simulator.getScorecard();
     const innComplete = Boolean(card.innings[ball.innings]?.isComplete);

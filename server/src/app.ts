@@ -5,6 +5,7 @@ import type { Env } from './config/env.js';
 import { requireAdmin, requireAuth } from './middleware/auth.js';
 import type { LlmCaller } from './services/moderation.js';
 import type { UserRateLimiter } from './services/rateLimit.js';
+import { createAskRouter } from './routes/ask.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createChatRouter } from './routes/chat.js';
 import { createHealthRouter } from './routes/health.js';
@@ -32,6 +33,7 @@ export function createApp(
   app.use('/api/auth', createAuthRouter(env.JWT_SECRET));
   app.use('/api/matches', createMatchesRouter(simulator, env.JWT_SECRET));
   app.use('/api/matches', createPredictionsRouter(simulator, env.JWT_SECRET));
+  app.use('/api/matches', createAskRouter(simulator, env, options.llm));
   app.use(
     '/api/matches',
     createChatRouter({
