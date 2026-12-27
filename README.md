@@ -10,6 +10,30 @@ Real-time T20 cricket match companion with a 2-second ball-by-ball simulator, We
 - **LLM Wrapper:** Groq → Gemini → deterministic template fallback (`server/src/ai/llm.ts`, 4s timeout)
 - **Tests:** Vitest, Supertest, `mongodb-memory-server`, and a 50-client WebSocket load script (`scripts/load.ts`)
 
+## Architecture
+
+```mermaid
+flowchart LR
+  Client["React + Vite PWA (web/dist)"]
+  Express["Express REST API"]
+  WsHub["WsHub (/ws)"]
+  Sim["MatchSimulator (2s loop)"]
+  Scoring["Pure T20 Scoring Engine"]
+  AI["Groq -> Gemini -> Template Fallback"]
+  DB[("MongoDB Atlas")]
+
+  Client -- "HTTP /api/*" --> Express
+  Client <-- "WS /ws?matchId=demo&since=N" --> WsHub
+  Express --> Sim
+  Express --> DB
+  Sim --> Scoring
+  Sim -- "1. Save Ball" --> DB
+  Sim -- "2. Broadcast (serialize once)" --> WsHub
+  Sim -- "3. Async AI / Scoring" --> AI
+  AI --> DB
+  AI -- "commentary / summary" --> WsHub
+```
+
 ---
 
 ## Local Setup
