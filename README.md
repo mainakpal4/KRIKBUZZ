@@ -98,11 +98,13 @@ Real-time T20 cricket match companion with a 2-second ball-by-ball simulator, We
   - Over predictions (next-unstarted-over locking, `409` on started/duplicate/concurrent, idempotent scoring, cumulative leaderboard)
   - Moderated fan chat (sliding-window 5 msgs / 10s rate limit → `429`, word-list + LLM moderation → `422`)
   - AI commentary (MongoDB cache by `batter|bowler|outcome`, batched generation only when viewers > 0, template fallback)
+  - AI innings summary (3 grounded highlights broadcast via WS `summary` event when an innings ends)
   - Ask the match (LLM selects whitelisted query plan only; server computes all numbers; prompt-injection safe)
-  - Mobile-first React + Tailwind UI (scoreboard with `aria-live`, ball feed, predictions, leaderboard, chat, ask box, auth, loading/empty/error/reconnecting states)
+  - Mobile-first React + Tailwind UI (scoreboard with `aria-live`, ball feed, predictions, leaderboard, chat, ask box, auth with password visibility toggle, loading/empty/error/reconnecting states)
+  - PWA offline scorecard (`web/public/manifest.webmanifest`, `web/public/sw.js`, and `localStorage` scorecard fallback)
 - **Not Implemented:**
-  - Multi-instance Redis pub/sub WebSocket fanout
-  - AI innings summary with 3 highlights / PWA offline scorecard
+  - Multi-instance Redis pub/sub WebSocket fanout (`G1`)
+  - Push notifications for wickets / voice "Ask the match"
 
 ---
 
@@ -111,5 +113,6 @@ Real-time T20 cricket match companion with a 2-second ball-by-ball simulator, We
 - **Runtime AI (`server/src/ai/llm.ts`):**
   - **Chat Moderation (`server/src/services/moderation.ts`):** Deterministic word-list check runs first; if passed and an API key is configured, `callLlm()` classifies `ALLOW` vs `BLOCK` with a 4s timeout. Falls back to word-list-only if the LLM is unavailable.
   - **Ball Commentary (`server/src/ai/commentary.ts`):** Prompts contain ball data only. Cache misses are batched and stored in MongoDB (`CommentaryCache`); template commentary is shown immediately until the `commentary` WS message arrives. Skips LLM calls when 0 viewers are connected.
+  - **Innings Summary (`server/src/ai/summary.ts`):** Generates 3 grounded highlights from completed innings stats when an innings finishes, with deterministic template fallback.
   - **Ask the Match (`server/src/ai/ask.ts`):** The LLM only maps the question to a whitelisted query enum and optional player/innings arguments. All numbers are computed server-side from match state.
-- **Development Assistance:** AI coding assistance was used to scaffold modules, write unit/contract tests, and review edge cases; all 28 automated tests and the 50-client load script were run and verified locally.
+- **Development Assistance:** AI coding assistance was used to scaffold modules, write unit/contract tests, and review edge cases; all 30 automated tests (7 test files) and the 50-client load script (`scripts/load.ts`) were run and verified locally.
