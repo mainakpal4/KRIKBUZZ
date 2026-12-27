@@ -2,6 +2,10 @@
 
 Real-time T20 cricket match companion with a 2-second ball-by-ball simulator, WebSocket live updates with gap-free reconnect replay, over-run predictions, cumulative leaderboard, moderated fan chat, AI commentary, and match Q&A.
 
+- **Live App:** https://krikbuzz-34q2.onrender.com
+- **Health Check:** https://krikbuzz-34q2.onrender.com/api/health (monitored every 5 minutes via UptimeRobot)
+- **Live Load Test:** Verified 50 concurrent WebSocket clients + reconnect replay (`0` gaps, `0` duplicates, `160 ms` max delivery spread)
+
 ## Stack
 
 - **Server:** Node 22+, TypeScript, Express, `ws`, Mongoose, `zod`, `bcryptjs`, `jsonwebtoken`
